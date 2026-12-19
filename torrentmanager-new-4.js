@@ -4,7 +4,7 @@
 // ==================== КОНСТАНТЫ ====================
 const MANIFEST = {
     type: 'other',
-    version: '2.7.2',
+    version: '2.8.0',
     author: '@lme_chat',
     name: 'Torrent Manager',
     description: 'qBittorrent Manager',
@@ -18,7 +18,7 @@ const TMDB_API_KEY = '4ef0d7355d9ffb5151e987764708ce96';
 const PROXY_URL = 'https://lampame.v6.rocks?destination=';
 const DEFAULT_POSTER = './img/img_load.svg';
 
-// ==================== REGEX (скомпилированы один раз) ====================
+// ==================== REGEX ====================
 const REGEX = {
     EXTENSION: /\.[^/.]+$/,
     SEASON_RU: /([Сс]езон\s*\d+|[Сс]ерии|[Ээ]пизод|[Сс]ез\.?\s*\d*|[Сс]е?\.?\s*\d+)/g,
@@ -28,8 +28,12 @@ const REGEX = {
     BAD_CHARS: /[^\w\sа-яА-ЯёЁ0-9\-&:\']/g,
     BRACKETS: /[\[\]\(\)]/g,
     SPACES: /\s+/g,
-    TMDB_LABEL: /^(tv|movie)\/\d+$/,
-    QUALITY_DISPLAY: /(?:PPV.)?[HP]DTV|(?:HD)?TC|[cC]am|(?:HD)?CAM|B[rR]Rip|WEBRip|WEB-Rip|WEB-DL|WEB|TS|(?:PPV )?WEB-?DL(?: DVDRip)?|H[dD]Rip|DVDRip|DVDRiP|DVDRIP|CamRip|W[EB]B[rR]ip|HDRIP|[Bb]lu[Rr]ay|DvDScr|hdtv/
+    // Метка теперь может содержать сезон: tv/105136/season/2
+    TMDB_LABEL: /^(tv|movie)\/\d+(?:\/season\/\d+)?$/,
+    QUALITY_DISPLAY: /(?:PPV.)?[HP]DTV|(?:HD)?TC|[cC]am|(?:HD)?CAM|B[rR]Rip|WEBRip|WEB-Rip|WEB-DL|WEB|TS|(?:PPV )?WEB-?DL(?: DVDRip)?|H[dD]Rip|DVDRip|DVDRiP|DVDRIP|CamRip|W[EB]B[rR]ip|HDRIP|[Bb]lu[Rr]ay|DvDScr|hdtv/,
+    // Паки нескольких сезонов: S01-S03, Сезон 1-3, 1-3 сезоны
+    SEASON_RANGE: /\bS\d{1,2}\s*[-–—]\s*S?\d{1,2}|(?:сезоны?|сез\.?|seasons?)\s*\d{1,2}\s*[-–—+]\s*\d{1,2}|\d{1,2}\s*[-–—]\s*\d{1,2}\s*(?:сезон|сез)/i,
+    SEASON_COMPLETE: /все\s+сезоны|complete|all\s+seasons/i
 };
 
 // ==================== ЯЗЫК ====================
@@ -91,18 +95,37 @@ function cleanTorrentName(name) {
     return cleaned;
 }
 
+// Определение номера сезона из ОРИГИНАЛЬНОГО имени торрента (до очистки).
+// Паки нескольких сезонов и полные сборки → null (главный постер сериала).
+function detectSeason(name) {
+    if (!name) return null;
+    if (REGEX.SEASON_RANGE.test(name)) return null;
+    if (REGEX.SEASON_COMPLETE.test(name)) return null;
+
+    const m = name.match(/\bS(\d{1,2})(?:E\d{1,3})?\b/i)
+        || name.match(/(?:сезон|сез\.?)\s*(\d{1,2})/i)
+        || name.match(/\bseason\s*(\d{1,2})/i);
+
+    return m ? parseInt(m[1], 10) : null;
+}
+
 function parseLabels(labels) {
     if (!labels) return null;
     const arr = (Array.isArray(labels) ? labels : String(labels).split(',')).map(l => String(l).trim());
     const match = arr.find(l => REGEX.TMDB_LABEL.test(l));
     if (!match) return null;
-    const [method, tID] = match.split('/');
-    return { method, tID };
+    const parts = match.split('/'); // ['tv','105136'] или ['tv','105136','season','2']
+    return {
+        method: parts[0],
+        tID: parts[1],
+        season: parts[2] === 'season' ? parts[3] : null,
+        label: match
+    };
 }
 
-// ==================== ПОСТЕРЫ TMDB (единственная версия) ====================
-const posterCache = new Map();      // label -> готовый URL
-const posterPromises = new Map();   // label -> Promise (дедупликация одновременных запросов)
+// ==================== ПОСТЕРЫ TMDB ====================
+const posterCache = new Map();      // label (включая сезон) -> готовый URL
+const posterPromises = new Map();   // дедупликация одновременных запросов
 const MAX_CACHE_SIZE = 100;
 
 function cachePoster(label, url) {
@@ -122,7 +145,6 @@ function getPosterFromLabels(labels) {
     if (posterCache.has(label)) return Promise.resolve(posterCache.get(label));
     if (posterPromises.has(label)) return posterPromises.get(label);
 
-    // Никогда не реджектится — при ошибке отдаём дефолтную картинку
     const promise = fetchPosterByLabel(label).then(
         url => { posterPromises.delete(label); return cachePoster(label, url); },
         ()  => { posterPromises.delete(label); return cachePoster(label, DEFAULT_POSTER); }
@@ -132,15 +154,19 @@ function getPosterFromLabels(labels) {
 }
 
 async function fetchPosterByLabel(label) {
-    const [type, id] = label.split('/');
+    const parts = label.split('/');
+    const type = parts[0];
+    const id = parts[1];
+    const season = parts[2] === 'season' ? parts[3] : null;
+
     const useProxy = Lampa.Storage.field('lmetorrentproxyTMDB') === true;
     const proxy = useProxy ? PROXY_URL : '';
     const imgBase = proxy + 'https://image.tmdb.org/t/p/';
     const posterSize = Lampa.Storage.field('poster_size') || 'w200';
 
-    const request = lang => new Promise((resolve, reject) => {
+    const request = (path, lang) => new Promise((resolve, reject) => {
         $.ajax({
-            url: `${proxy}https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=${lang}`,
+            url: `${proxy}https://api.themoviedb.org/3/${path}?api_key=${Lampa.TMDB.key()}&language=${lang}`,
             method: 'GET',
             timeout: 10000,
             headers: { 'x-requested-with': 'lme-plugins' },
@@ -149,15 +175,21 @@ async function fetchPosterByLabel(label) {
         });
     });
 
-    // Берём poster_path из деталей (/{type}/{id}), а не из /images —
-    // в /images постеры сезонов вперемешку, первым может оказаться постер 2-го сезона
-    let path = null;
-    try { path = (await request('ru-RU')).poster_path; } catch (e) { /* пробуем en */ }
-    if (!path) {
-        try { path = (await request('en-US')).poster_path; } catch (e) { /* дефолт */ }
-    }
+    // Порядок попыток: постер сезона (ru → en) → главный постер сериала/фильма (ru → en).
+    // Сезонные постеры часто есть только на английском, поэтому фолбэк обязателен.
+    const paths = [];
+    if (type === 'tv' && season !== null) paths.push(`tv/${id}/season/${season}`);
+    paths.push(`${type}/${id}`);
 
-    return path ? imgBase + posterSize + path : DEFAULT_POSTER;
+    for (const path of paths) {
+        for (const lang of ['ru-RU', 'en-US']) {
+            try {
+                const r = await request(path, lang);
+                if (r && r.poster_path) return imgBase + posterSize + r.poster_path;
+            } catch (e) { /* следующая попытка */ }
+        }
+    }
+    return DEFAULT_POSTER;
 }
 
 // ==================== qBITTORRENT API ====================
@@ -180,7 +212,6 @@ function getQbitHeaders(type) {
     return headers;
 }
 
-// Единая точка всех запросов к qBittorrent
 function qbitRequest(path, options = {}) {
     const cfg = getQbitConfig();
     return new Promise((resolve, reject) => {
@@ -222,12 +253,27 @@ const Qbittorrent = {
             if (btn.action === 'parse-all') {
                 Lampa.Bell.push({ text: 'Начинаю поиск метаданных для всех торрентов...' });
                 const all = await Qbittorrent.GetData();
-                const pending = all.filter(t => !parseLabels(t.labels));
-                const skipped = all.length - pending.length;
+                const pending = [];
+                let upgraded = 0;
+
+                for (const t of all) {
+                    const p = parseLabels(t.labels);
+                    if (!p) { pending.push(t); continue; }
+                    // Старая метка tv/id без сезона, а сезон читается из имени →
+                    // дополняем метку сезоном БЕЗ повторного поиска в TMDB
+                    if (p.method === 'tv' && p.season === null) {
+                        const s = detectSeason(t.name);
+                        if (s !== null) {
+                            try {
+                                await addLabelToTorrent(t.id, `${p.method}/${p.tID}/season/${s}`, t.labels);
+                                upgraded++;
+                            } catch (e) { /* ignore */ }
+                        }
+                    }
+                }
+
                 const ok = await processTorrentsBatch(pending);
-                Lampa.Bell.push({
-                    text: `Готово: ${ok}/${pending.length} добавлено` + (skipped ? `, ${skipped} уже с метаданными` : '')
-                });
+                Lampa.Bell.push({ text: `Готово: ${ok}/${pending.length} новых, ${upgraded} меток дополнено сезоном` });
             } else {
                 Lampa.Bell.push({ text: 'Поиск метаданных для: ' + torrent_data.name });
                 await searchAndAddMetadata(torrent_data, true);
@@ -236,7 +282,6 @@ const Qbittorrent = {
         }
 
         let action = btn.action;
-        // Версию проверяем только для resume/pause (в v5 они переименованы)
         if (action === 'resume' || action === 'pause') {
             const version = await qbitRequest('app/version');
             const vNum = parseFloat(String(version).replace(/[^\d.]/g, ''));
@@ -290,9 +335,7 @@ async function searchAndAddMetadata(torrentData, interactive = true) {
     if (!cleanName) return null;
     try {
         let results = filterMedia((await searchTMDB(cleanName)).results);
-
         if (!results.length) results = filterMedia((await searchTMDB(cleanName, 'en-US')).results);
-
         if (!results.length) {
             const noYear = cleanName.replace(REGEX.YEAR, '').trim();
             if (noYear && noYear !== cleanName) results = filterMedia((await searchTMDB(noYear)).results);
@@ -303,15 +346,20 @@ async function searchAndAddMetadata(torrentData, interactive = true) {
             return null;
         }
 
-        // В пакетном режиме (parse-all) не показываем диалоги — берём первый результат,
-        // иначе 3 параллельных запроса откроют 3 накладывающихся диалога выбора
         const media = (results.length === 1 || !interactive)
             ? results[0]
             : await showMediaSelection(results, torrentData);
 
         if (!media) return null;
 
-        await addLabelToTorrent(torrentData.id, `${media.media_type}/${media.id}`, torrentData.labels);
+        // Для сериалов определяем сезон из имени торрента и добавляем его в метку
+        let label = `${media.media_type}/${media.id}`;
+        if (media.media_type === 'tv') {
+            const season = detectSeason(torrentData.name);
+            if (season !== null) label += `/season/${season}`;
+        }
+
+        await addLabelToTorrent(torrentData.id, label, torrentData.labels);
         if (interactive) Lampa.Bell.push({ text: 'Добавлено: ' + (media.title || media.name) });
         return media;
     } catch (e) {
@@ -321,14 +369,13 @@ async function searchAndAddMetadata(torrentData, interactive = true) {
 }
 
 async function addLabelToTorrent(hash, label, oldLabels) {
-    // При повторном парсинге убираем старую метку, иначе первая (старая) метка
-    // продолжала бы определять постер
+    // Заменяем старую метку (в т.ч. старую tv/id без сезона на tv/id/season/N)
     const old = parseLabels(oldLabels);
-    if (old && `${old.method}/${old.tID}` !== label) {
+    if (old && old.label !== label) {
         try {
             await qbitRequest('torrents/removeTags', {
                 method: 'POST', form: true,
-                data: { hashes: hash, tags: `${old.method}/${old.tID}` }
+                data: { hashes: hash, tags: old.label }
             });
         } catch (e) { /* не критично */ }
     }
@@ -392,7 +439,6 @@ function Item(data) {
         quality
     });
 
-    // Кэшируем ссылки на DOM-элементы
     const stateEl = itemN.find('.lmetorrent_card__state');
     const progressEl = itemN.find('.lmetorrent_card__completed');
     const imgEl = itemN.find('.card__img');
@@ -404,7 +450,6 @@ function Item(data) {
         const progress = Number((newData.completed * 100).toFixed(2));
         itemN.attr("data-completed", progress);
         progressEl.text(progress + "%");
-        // Постер появился после парсинга — обновляем без перезагрузки панели
         if (newData.image && newData.image !== currentImage) {
             currentImage = newData.image;
             imgEl.attr('src', newData.image);
@@ -506,7 +551,7 @@ function Component() {
             isUpdating = true;
             try {
                 const result = await Qbittorrent.GetData();
-                if (!items) return; // компонент уже уничтожен
+                if (!items) return;
                 result.forEach(nt => {
                     const item = items.find(i => i.id === nt.id);
                     if (item) item.update(nt);
@@ -674,7 +719,6 @@ class HeaderIconController {
         });
     }
     updateColor(event) {
-        // ИСПРАВЛЕНО: элемент — jQuery, у него нет .style, используем .css()
         this.element.css('color', event.active ? 'yellow' : 'limegreen');
     }
 }
@@ -756,7 +800,15 @@ function torrentInfo() {
             try {
                 const data = await Qbittorrent.GetData();
                 const searchLabel = `${e.object.method}/${e.object.id}`;
-                const torrent = data.find(item => item.labels && item.labels.includes(searchLabel));
+                // Точное сравнение: 'tv/105136' или 'tv/105136/season/N',
+                // без ложных срабатываний вроде tv/1051367
+                const torrent = data.find(item => {
+                    if (!item.labels) return false;
+                    return String(item.labels).split(',').some(l => {
+                        l = l.trim();
+                        return l === searchLabel || l.startsWith(searchLabel + '/season/');
+                    });
+                });
                 if (!torrent) return;
 
                 const stateText = torrent.completed > 0
@@ -807,8 +859,15 @@ function initSend() {
         if (e.type !== 'onlong') return;
         const selectedTorrent = e.element;
         const movie = Lampa.Activity.active().movie;
-        const labels = `${movie?.first_air_date ? 'tv' : 'movie'}/${movie?.id || ''}`;
-        const dtype = movie?.first_air_date ? "TV" : "Movies";
+        const isTV = !!(movie && movie.first_air_date);
+        const dtype = isTV ? "TV" : "Movies";
+
+        // Сразу вешаем метку с сезоном, если он читается из названия раздачи
+        let labels = `${isTV ? 'tv' : 'movie'}/${(movie && movie.id) || ''}`;
+        if (isTV) {
+            const season = detectSeason(selectedTorrent.Title || selectedTorrent.title || selectedTorrent.name || '');
+            if (season !== null) labels += `/season/${season}`;
+        }
 
         e.menu.push({
             title: `<div class="btnTDdownload wait">
