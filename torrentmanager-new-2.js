@@ -180,10 +180,11 @@ async function getMetadata(key) {
     return db.getData(getTableName(), key) || null;
 }
 
-// ==================== TMDB КЭШ (с промисами) ====================
-const posterCache = new Map();
-const posterPromises = new Map();
+// ==================== ПОСТЕРЫ TMDB (самодостаточный блок) ====================
+const posterCache = new Map();      // label -> готовый URL
+const posterPromises = new Map();   // label -> Promise (дедупликация одновременных запросов)
 const MAX_CACHE_SIZE = 100;
+const DEFAULT_POSTER = './img/img_load.svg';
 
 function cachePoster(label, url) {
     if (posterCache.size >= MAX_CACHE_SIZE) {
@@ -191,37 +192,55 @@ function cachePoster(label, url) {
         posterCache.delete(oldest);
     }
     posterCache.set(label, url);
+    return url;
 }
 
-async function fetchPosterFromTMDB(type, id) {
+function getPosterFromLabels(labels) {
+    const arr = (Array.isArray(labels) ? labels : String(labels || '').split(','))
+        .map(l => String(l).trim());
+    const label = arr.find(l => /^(tv|movie)\/\d+$/.test(l));
+
+    if (!label) return Promise.resolve(DEFAULT_POSTER);
+    if (posterCache.has(label)) return Promise.resolve(posterCache.get(label));
+    if (posterPromises.has(label)) return posterPromises.get(label);
+
+    // Никогда не реджектится — при любой ошибке отдаём дефолтную картинку,
+    // чтобы Promise.all в GetData не падал целиком
+    const promise = fetchPosterByLabel(label).then(
+        url => { posterPromises.delete(label); return cachePoster(label, url); },
+        ()  => { posterPromises.delete(label); return cachePoster(label, DEFAULT_POSTER); }
+    );
+    posterPromises.set(label, promise);
+    return promise;
+}
+
+async function fetchPosterByLabel(label) {
+    const [type, id] = label.split('/');
     const useProxy = Lampa.Storage.field('lmetorrentproxyTMDB') === true;
-    const apiBase = useProxy ? PROXY_URL + 'https://api.themoviedb.org/3/' : 'https://api.themoviedb.org/3/';
-    const imgBase = useProxy ? PROXY_URL + 'https://image.tmdb.org/t/p/' : 'https://image.tmdb.org/t/p/';
+    const proxy = useProxy ? 'https://lampame.v6.rocks?destination=' : '';
+    const imgBase = proxy + 'https://image.tmdb.org/t/p/';
     const posterSize = Lampa.Storage.field('poster_size') || 'w200';
 
-    const tryFetch = async (lang) => {
-        const url = `${apiBase}${type}/${id}/images?api_key=${Lampa.TMDB.key()}&language=${lang}`;
-        return new Promise((resolve, reject) => {
-            $.ajax({
-                url, method: 'GET',
-                headers: { "x-requested-with": "lme-plugins" },
-                success: resolve, error: reject
-            });
+    const request = lang => new Promise((resolve, reject) => {
+        $.ajax({
+            url: `${proxy}https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=${lang}`,
+            method: 'GET',
+            timeout: 10000,
+            headers: { 'x-requested-with': 'lme-plugins' },
+            success: resolve,
+            error: reject
         });
-    };
+    });
 
-    try {
-        let response = await tryFetch('ru-RU');
-        let poster = response.posters && response.posters[0];
-        if (!poster || !poster.file_path) {
-            response = await tryFetch('en-US');
-            poster = response.posters && response.posters[0];
-        }
-        if (poster && poster.file_path) {
-            return imgBase + posterSize + poster.file_path;
-        }
-    } catch (e) { /* ignore */ }
-    return DEFAULT_POSTER;
+    // ВАЖНО: берём poster_path из деталей (/{type}/{id}), а не из /images —
+    // в /images постеры сезонов лежат вперемешку, и первым может оказаться постер 2-го сезона
+    let path = null;
+    try { path = (await request('ru-RU')).poster_path; } catch (e) { /* пробуем en */ }
+    if (!path) {
+        try { path = (await request('en-US')).poster_path; } catch (e) { /* дефолт */ }
+    }
+
+    return path ? imgBase + posterSize + path : DEFAULT_POSTER;
 }
 
 // ==================== ИСПРАВЛЕННЫЕ ФУНКЦИИ ПОСТЕРОВ ====================
