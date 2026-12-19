@@ -4,7 +4,7 @@
 // ==================== КОНСТАНТЫ ====================
 const MANIFEST = {
     type: 'other',
-    version: '2.7',
+    version: '2.7.2',
     author: '@lme_chat',
     name: 'Torrent Manager',
     description: 'qBittorrent Manager',
@@ -12,28 +12,24 @@ const MANIFEST = {
     icon: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="currentColor" d="M13.684 23.94a12.013 12.013 0 0 0 9.599-7.79c-.118.044-.26.096-.432.147c-2 .59-3.404-.466-3.687-.649c-.283-.18-.587-.48-.643-.464c-.183 1.132-1.218 2.706-3.58 3.42c-1.295.391-2.687.4-3.681-.157l.328.822c.13.328.351.866.488 1.192c0 0 .858 2.044 1.608 3.48M2.723 7.153l3.54-.66c.323-.059.68.124.794.407l2.432 6.07c.332.633.399.773.615 1.043c0 0 1.68 2.398 4.24 1.812c1.726-.394 2.532-1.69 2.587-2.612c.057-.296-.032-.669-.185-1.016L13.832 5.61c-.117-.266.022-.527.306-.581l2.953-.55a.69.69 0 0 1 .706.376l3.227 6.91c.13.276.394.712.588.966c0 0 .671.964 1.747.78c.266 0 .569-.143.569-.143c.047-.43.072-.866.072-1.31c0-6.627-5.373-12-12.002-12C5.372.06 0 5.433 0 12.06c0 5.319 3.46 9.827 8.252 11.402a24.768 24.768 0 0 1-.919-2.121L2.298 7.808c-.111-.297.083-.59.425-.654"/></svg>`
 };
 
-const CLIENT = 'qBittorent';
 const UPDATE_INTERVAL_MS = 5000;
 const METADATA_CONCURRENCY = 3;
 const TMDB_API_KEY = '4ef0d7355d9ffb5151e987764708ce96';
 const PROXY_URL = 'https://lampame.v6.rocks?destination=';
 const DEFAULT_POSTER = './img/img_load.svg';
-const DB_NAME = 'lme_torrentmanager';
-const DB_VERSION = 4;
 
-// ==================== ПРЕДВАРИТЕЛЬНО СКОМПИЛИРОВАННЫЕ REGEX ====================
+// ==================== REGEX (скомпилированы один раз) ====================
 const REGEX = {
     EXTENSION: /\.[^/.]+$/,
     SEASON_RU: /([Сс]езон\s*\d+|[Сс]ерии|[Ээ]пизод|[Сс]ез\.?\s*\d*|[Сс]е?\.?\s*\d+)/g,
-    SEASON_EN: /([Ss](\d+)[Ee](\d+))/g,
+    SEASON_EN: /\b[Ss]\d{1,2}(?:[Ee]\d{1,3})?\b/g,
     QUALITY: /(1080p|720p|480p|4K|HDTV|WEB-DL|BluRay|DVD|RIP|x264|x265|AC3|DTS|AAC|DD\.?\s?\d\.?\d?)/gi,
     YEAR: /(19|20)\d{2}/g,
     BAD_CHARS: /[^\w\sа-яА-ЯёЁ0-9\-&:\']/g,
     BRACKETS: /[\[\]\(\)]/g,
     SPACES: /\s+/g,
     TMDB_LABEL: /^(tv|movie)\/\d+$/,
-    QUALITY_DISPLAY: /(?:PPV.)?[HP]DTV|(?:HD)?TC|[cC]am|(?:HD)?CAM|B[rR]Rip|WEBRip|WEB-Rip|WEB-DL|WEB|TS|(?:PPV )?WEB-?DL(?: DVDRip)?|H[dD]Rip|DVDRip|DVDRiP|DVDRIP|CamRip|W[EB]B[rR]ip|HDRIP|[Bb]lu[Rr]ay|DvDScr|hdtv/,
-    MEDIA_EXT: /\.(mp4|mkv|avi|mov|webm|ts|m4v|mpg|mpeg)$/i
+    QUALITY_DISPLAY: /(?:PPV.)?[HP]DTV|(?:HD)?TC|[cC]am|(?:HD)?CAM|B[rR]Rip|WEBRip|WEB-Rip|WEB-DL|WEB|TS|(?:PPV )?WEB-?DL(?: DVDRip)?|H[dD]Rip|DVDRip|DVDRiP|DVDRIP|CamRip|W[EB]B[rR]ip|HDRIP|[Bb]lu[Rr]ay|DvDScr|hdtv/
 };
 
 // ==================== ЯЗЫК ====================
@@ -41,9 +37,6 @@ function initLang() {
     Lampa.Lang.add({
         pathMovie: { ru: "Путь сохранения фильмов", en: "Path to save movies", uk: "Шлях збереження фільмів" },
         pathTV: { ru: "Путь сохранения сериалов", en: "Path to save TV shows", uk: "Шлях збереження серіалів" },
-        universalAction: { ru: "Действие", en: "Action", uk: "Дія", zh: "行动" },
-        openUniversal: { ru: "Открывать в клиенте", en: "Open in external client", uk: "Відкрити у застосунку", zh: "在外部客户端打开" },
-        copyUniversal: { ru: "Копировать ссылку", en: "Copy link", uk: "Скопіювати посилання", zh: "复制到缓冲区" },
         tweak: { ru: "Tweak", en: "Tweak", uk: "Tweak", zh: "高级设置" },
         LMEProxy: { ru: "Прокси", en: "Proxy", uk: "Проксі", zh: "Proxy" },
         LMEProxyDescription: {
@@ -51,15 +44,12 @@ function initLang() {
             ru: "Прокси сервис от проекта LME, может помочь при подключении через внешние адреса.",
             uk: "Проксі-сервіс від проєкту LME може допомогти при підключенні через зовнішні адреси."
         },
-        AuthSuccess: { en: "Authentication successful", ru: "Аутентификация успешна", uk: "Аутентифікація успішна" },
-        AuthDenied: { en: "Authentication denied", ru: "Аутентификация отклонена", uk: "Аутентифікацію відхилено" },
         clientNotClient: {
             en: "Either the client is not configured or the server is not responding",
             ru: "Или клиент не настроен или сервер не отвечает, узри консоль, возможно там найдешь ответ",
             uk: "Або клієнт не налаштований, або сервер не відповідає, перевір консоль"
         },
         somethingWentWrong: { en: "Something went wrong", ru: "Что-то пошло не так", uk: "Щось пішло не так" },
-        actionWithTorrent: { en: "Action with torrent", ru: "Действие с торрентом", uk: "Дія з торрентом" },
         resume: { en: "Resume", ru: "Возобновить", uk: "Відновити" },
         pause: { en: "Pause", ru: "Пауза", uk: "Пауза" },
         "delete": { en: "Delete", ru: "Удалить", uk: "Видалити" },
@@ -68,8 +58,7 @@ function initLang() {
         actionReturnedError: { en: "Action returned an error", ru: "Действие вернуло ошибку", uk: "Дія повернула помилку" },
         openCard: { en: "Open", ru: "Открыть", uk: "Відкрити" },
         add_metadata: { en: "Add metadata", ru: "Добавить метаданные", uk: "Додати метадані" },
-        add_metadata_all: { en: "Parse all", ru: "Парсить все", uk: "Парсити все" },
-        selectResult: { en: "Select result", ru: "Выберите результат", uk: "Виберіть результат" }
+        add_metadata_all: { en: "Parse all", ru: "Парсить все", uk: "Парсити все" }
     });
 }
 
@@ -102,89 +91,19 @@ function cleanTorrentName(name) {
     return cleaned;
 }
 
-function textToImage(text) {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const W = 400, H = 600;
-    canvas.width = W; canvas.height = H;
-
-    ctx.fillStyle = '#1a202c';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 48px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Разбиение текста на строки
-    const words = text.split(' ');
-    const lines = [];
-    let currentLine = '';
-    for (const word of words) {
-        const testLine = currentLine ? currentLine + ' ' + word : word;
-        if (ctx.measureText(testLine).width > W - 40 && currentLine) {
-            lines.push(currentLine);
-            currentLine = word;
-        } else {
-            currentLine = testLine;
-        }
-    }
-    if (currentLine) lines.push(currentLine);
-
-    const lineHeight = 58;
-    const startY = (H - lines.length * lineHeight) / 2 + lineHeight / 2;
-    lines.forEach((line, i) => ctx.fillText(line, W / 2, startY + i * lineHeight));
-
-    return canvas.toDataURL('image/png');
-}
-
 function parseLabels(labels) {
     if (!labels) return null;
-    const arr = Array.isArray(labels) ? labels : labels.split(',');
+    const arr = (Array.isArray(labels) ? labels : String(labels).split(',')).map(l => String(l).trim());
     const match = arr.find(l => REGEX.TMDB_LABEL.test(l));
     if (!match) return null;
     const [method, tID] = match.split('/');
     return { method, tID };
 }
 
-// ==================== IndexedDB ====================
-let dbPromise = null;
-
-function initDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-        if (!Lampa.DB) {
-            dbPromise = null;
-            return reject(new Error('Lampa.DB is not defined'));
-        }
-        const tables = ['qbittorent_metadata'];
-        const db = new Lampa.DB(DB_NAME, tables, DB_VERSION);
-        db.openDatabase()
-            .then(() => resolve(db))
-            .catch(err => {
-                dbPromise = null;
-                reject(err);
-            });
-    });
-    return dbPromise;
-}
-
-function getTableName() { return 'qbittorent_metadata'; }
-
-async function saveMetadata(key, value) {
-    const db = await initDB();
-    return db.rewriteData(getTableName(), key, value);
-}
-
-async function getMetadata(key) {
-    const db = await initDB();
-    return db.getData(getTableName(), key) || null;
-}
-
-// ==================== ПОСТЕРЫ TMDB (самодостаточный блок) ====================
+// ==================== ПОСТЕРЫ TMDB (единственная версия) ====================
 const posterCache = new Map();      // label -> готовый URL
 const posterPromises = new Map();   // label -> Promise (дедупликация одновременных запросов)
 const MAX_CACHE_SIZE = 100;
-const DEFAULT_POSTER = './img/img_load.svg';
 
 function cachePoster(label, url) {
     if (posterCache.size >= MAX_CACHE_SIZE) {
@@ -196,16 +115,14 @@ function cachePoster(label, url) {
 }
 
 function getPosterFromLabels(labels) {
-    const arr = (Array.isArray(labels) ? labels : String(labels || '').split(','))
-        .map(l => String(l).trim());
-    const label = arr.find(l => /^(tv|movie)\/\d+$/.test(l));
+    const arr = (Array.isArray(labels) ? labels : String(labels || '').split(',')).map(l => String(l).trim());
+    const label = arr.find(l => REGEX.TMDB_LABEL.test(l));
 
     if (!label) return Promise.resolve(DEFAULT_POSTER);
     if (posterCache.has(label)) return Promise.resolve(posterCache.get(label));
     if (posterPromises.has(label)) return posterPromises.get(label);
 
-    // Никогда не реджектится — при любой ошибке отдаём дефолтную картинку,
-    // чтобы Promise.all в GetData не падал целиком
+    // Никогда не реджектится — при ошибке отдаём дефолтную картинку
     const promise = fetchPosterByLabel(label).then(
         url => { posterPromises.delete(label); return cachePoster(label, url); },
         ()  => { posterPromises.delete(label); return cachePoster(label, DEFAULT_POSTER); }
@@ -217,7 +134,7 @@ function getPosterFromLabels(labels) {
 async function fetchPosterByLabel(label) {
     const [type, id] = label.split('/');
     const useProxy = Lampa.Storage.field('lmetorrentproxyTMDB') === true;
-    const proxy = useProxy ? 'https://lampame.v6.rocks?destination=' : '';
+    const proxy = useProxy ? PROXY_URL : '';
     const imgBase = proxy + 'https://image.tmdb.org/t/p/';
     const posterSize = Lampa.Storage.field('poster_size') || 'w200';
 
@@ -232,8 +149,8 @@ async function fetchPosterByLabel(label) {
         });
     });
 
-    // ВАЖНО: берём poster_path из деталей (/{type}/{id}), а не из /images —
-    // в /images постеры сезонов лежат вперемешку, и первым может оказаться постер 2-го сезона
+    // Берём poster_path из деталей (/{type}/{id}), а не из /images —
+    // в /images постеры сезонов вперемешку, первым может оказаться постер 2-го сезона
     let path = null;
     try { path = (await request('ru-RU')).poster_path; } catch (e) { /* пробуем en */ }
     if (!path) {
@@ -241,110 +158,6 @@ async function fetchPosterByLabel(label) {
     }
 
     return path ? imgBase + posterSize + path : DEFAULT_POSTER;
-}
-
-// ==================== ИСПРАВЛЕННЫЕ ФУНКЦИИ ПОСТЕРОВ ====================
-
-function getPosterFromLabels(labels) {
-    return new Promise(function (resolve, reject) {
-        var labelArray = Array.isArray(labels) ? labels : labels.split(',');
-        var label = labelArray.find(function (label) {
-            return /^(tv|movie)\/\d+$/.test(label);
-        });
-        if (!label) {
-            return resolve('./img/img_load.svg');
-        }
-        if (posterCache.hasOwnProperty(label)) {
-            return resolve(posterCache[label]);
-        }
-        var parts = label.split('/');
-        var type = parts[0];
-        var id = parts[1];
-        var language = 'ru-RU';
-        
-        // ИСПРАВЛЕНИЕ: Запрашиваем основные данные (/{type}/{id}), а не все картинки (/{type}/{id}/images).
-        // Эндпоинт /images возвращает постеры сезонов вперемешку, и первый элемент может быть постером 2-го сезона.
-        // Эндпоинт деталей всегда возвращает официальный главный постер сериала/фильма.
-        var directTMDBApi = `https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=${language}`;
-        var directTMDBImage = "https://image.tmdb.org/t/p/";
-        var proxyTMDBApi;
-        var proxyTMDBImage;
-        
-        if (Lampa.Storage.field('lmetorrentproxyTMDB') == true) {
-            proxyTMDBApi = `https://lampame.v6.rocks?destination=https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=${language}`;
-            proxyTMDBImage = 'https://lampame.v6.rocks?destination=https://image.tmdb.org/t/p/';
-        }
-        
-        $.ajax({
-            url: Lampa.Storage.field('lmetorrentproxyTMDB') == true ? proxyTMDBApi : directTMDBApi,
-            method: 'GET',
-            headers: {
-                "x-requested-with": "lme-plugins"
-            },
-            success: function success(response) {
-                try {
-                    // ИСПРАВЛЕНИЕ: Берем poster_path напрямую из ответа, а не response.posters[0]
-                    var poster = response.poster_path;
-                    if (!poster) {
-                        // Если нет постера на русском, пробуем английский
-                        var englishApi = Lampa.Storage.field('lmetorrentproxyTMDB') == true
-                        ? `https://lampame.v6.rocks?destination=https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=en-US`
-                        : `https://api.themoviedb.org/3/${type}/${id}?api_key=${Lampa.TMDB.key()}&language=en-US`;
-                        
-                        $.ajax({
-                            url: englishApi,
-                            method: 'GET',
-                            headers: { "x-requested-with": "lme-plugins" },
-                            success: function(englishResponse) {
-                                processPosterResponse(englishResponse, label, resolve);
-                            },
-                            error: function() {
-                                cacheDefaultPoster(label, resolve);
-                            }
-                        });
-                    } else {
-                        processPosterResponse(response, label, resolve);
-                    }
-                } catch (error) {
-                    cacheDefaultPoster(label, resolve);
-                }
-            },
-            error: function error(jqXHR, textStatus, errorThrown) {
-                cacheDefaultPoster(label, resolve);
-            }
-        });
-    });
-}
-
-// Вспомогательная функция для обработки ответа с постером
-function processPosterResponse(response, label, resolve) {
-    try {
-        // ИСПРАВЛЕНИЕ: используем response.poster_path вместо response.posters[0]
-        var poster = response.poster_path;
-        if (poster) {
-            var posterSize = Lampa.Storage.field('poster_size') || 'w200';
-            var imageUrl;
-            if (Lampa.Storage.field('lmetorrentproxyTMDB') == true) {
-                imageUrl = 'https://lampame.v6.rocks?destination=https://image.tmdb.org/t/p/' + posterSize + poster;
-            } else {
-                imageUrl = 'https://image.tmdb.org/t/p/' + posterSize + poster;
-            }
-            
-            // Сохраняем в кэш
-            posterCache[label] = imageUrl;
-            posterCacheKeys.push(label);
-            if (posterCacheKeys.length > 100) {
-                var oldestKey = posterCacheKeys.shift();
-                delete posterCache[oldestKey];
-            }
-            console.log('Poster loaded and cached for:', label, imageUrl);
-            resolve(imageUrl);
-        } else {
-            cacheDefaultPoster(label, resolve);
-        }
-    } catch (error) {
-        cacheDefaultPoster(label, resolve);
-    }
 }
 
 // ==================== qBITTORRENT API ====================
@@ -367,94 +180,89 @@ function getQbitHeaders(type) {
     return headers;
 }
 
+// Единая точка всех запросов к qBittorrent
+function qbitRequest(path, options = {}) {
+    const cfg = getQbitConfig();
+    return new Promise((resolve, reject) => {
+        $.ajax({
+            url: `${cfg.proxy}${cfg.url}/api/v2/${path}`,
+            method: options.method || 'GET',
+            timeout: 15000,
+            headers: getQbitHeaders(options.form ? 'application/x-www-form-urlencoded' : undefined),
+            data: options.data,
+            success: resolve,
+            error: reject
+        });
+    });
+}
+
 const Qbittorrent = {
     async GetData() {
-        const cfg = getQbitConfig();
-        const url = `${cfg.proxy}${cfg.url}/api/v2/sync/maindata`;
-        const response = await new Promise((resolve, reject) => {
-            $.ajax({ url, method: 'GET', headers: getQbitHeaders(), success: resolve, error: reject });
-        });
-        if (!response.torrents) return [];
+        const response = await qbitRequest('sync/maindata');
+        if (!response || !response.torrents) return [];
         const torrents = Object.values(response.torrents);
         return Promise.all(torrents.map(async t => ({
             name: t.name,
-            id: t.infohash_v1,
+            id: t.infohash_v1 || t.infohash_v2 || t.hash,
             size: t.size,
-            state: t.state.charAt(0).toUpperCase() + t.state.slice(1),
-            labels: t.tags,
+            state: t.state ? t.state.charAt(0).toUpperCase() + t.state.slice(1) : '',
+            labels: t.tags || '',
             image: await getPosterFromLabels(t.tags),
-            completed: t.progress
+            completed: t.progress || 0
         })));
     },
 
     async GetInfo() {
-        const cfg = getQbitConfig();
-        const url = `${cfg.proxy}${cfg.url}/api/v2/sync/maindata`;
-        const response = await new Promise((resolve, reject) => {
-            $.ajax({ url, method: 'GET', headers: getQbitHeaders(), success: resolve, error: reject });
-        });
+        const response = await qbitRequest('sync/maindata');
         return { space: response.server_state.free_space_on_disk };
     },
 
     async SendCommand(btn, torrent_data) {
-        // Обработка parse
         if (btn.action === 'parse' || btn.action === 'parse-all') {
             if (btn.action === 'parse-all') {
                 Lampa.Bell.push({ text: 'Начинаю поиск метаданных для всех торрентов...' });
-                const allTorrents = await Qbittorrent.GetData();
-                await processTorrentsBatch(allTorrents);
-                Lampa.Bell.push({ text: 'Поиск метаданных завершен' });
+                const all = await Qbittorrent.GetData();
+                const pending = all.filter(t => !parseLabels(t.labels));
+                const skipped = all.length - pending.length;
+                const ok = await processTorrentsBatch(pending);
+                Lampa.Bell.push({
+                    text: `Готово: ${ok}/${pending.length} добавлено` + (skipped ? `, ${skipped} уже с метаданными` : '')
+                });
             } else {
                 Lampa.Bell.push({ text: 'Поиск метаданных для: ' + torrent_data.name });
-                await searchAndAddMetadata(torrent_data);
+                await searchAndAddMetadata(torrent_data, true);
             }
             return;
         }
 
-        const cfg = getQbitConfig();
-        // Проверка версии
-        const version = await new Promise((resolve, reject) => {
-            $.ajax({
-                url: `${cfg.proxy}${cfg.url}/api/v2/app/version`,
-                method: 'GET', headers: getQbitHeaders(), success: resolve, error: reject
-            });
-        });
-        const vNum = parseFloat(version.replace(/[^\d.]/g, ''));
         let action = btn.action;
-        if (vNum >= 5) {
-            if (action === 'resume') action = 'start';
-            if (action === 'pause') action = 'stop';
+        // Версию проверяем только для resume/pause (в v5 они переименованы)
+        if (action === 'resume' || action === 'pause') {
+            const version = await qbitRequest('app/version');
+            const vNum = parseFloat(String(version).replace(/[^\d.]/g, ''));
+            if (vNum >= 5) action = action === 'resume' ? 'start' : 'stop';
         }
 
-        await new Promise((resolve, reject) => {
-            $.ajax({
-                url: `${cfg.proxy}${cfg.url}/api/v2/torrents/${action}`,
-                method: 'POST',
-                headers: getQbitHeaders("application/x-www-form-urlencoded"),
-                data: { hashes: torrent_data.id, deleteFiles: btn.deleteFiles ? "true" : "" },
-                success: resolve, error: reject
-            });
+        await qbitRequest('torrents/' + action, {
+            method: 'POST',
+            form: true,
+            data: { hashes: torrent_data.id, deleteFiles: btn.deleteFiles ? 'true' : '' }
         });
         Lampa.Bell.push({ text: Lampa.Lang.translate('actionSentSuccessfully') });
     },
 
     async SendTask(selectedTorrent, labels, dtype) {
         if (!selectedTorrent) return;
-        const cfg = getQbitConfig();
-        await new Promise((resolve, reject) => {
-            $.ajax({
-                url: `${cfg.proxy}${cfg.url}/api/v2/torrents/add`,
-                method: 'POST',
-                headers: getQbitHeaders("application/x-www-form-urlencoded"),
-                data: {
-                    tags: labels,
-                    urls: selectedTorrent.MagnetUri || selectedTorrent.Link,
-                    category: Lampa.Storage.get("lmetorrentqBittorent" + dtype) || '',
-                    firstLastPiecePrio: Lampa.Storage.field("lmetorrentqBittorentfirstLastPiecePrio") ? "true" : "false",
-                    sequentialDownload: Lampa.Storage.field("lmetorrentqBittorentSequentialDownload") ? "true" : "false"
-                },
-                success: resolve, error: reject
-            });
+        await qbitRequest('torrents/add', {
+            method: 'POST',
+            form: true,
+            data: {
+                tags: labels,
+                urls: selectedTorrent.MagnetUri || selectedTorrent.Link,
+                category: Lampa.Storage.get("lmetorrentqBittorent" + dtype) || '',
+                firstLastPiecePrio: Lampa.Storage.field("lmetorrentqBittorentfirstLastPiecePrio") ? "true" : "false",
+                sequentialDownload: Lampa.Storage.field("lmetorrentqBittorentSequentialDownload") ? "true" : "false"
+            }
         });
         Lampa.Bell.push({ text: Lampa.Lang.translate('actionSentSuccessfully') });
     }
@@ -462,68 +270,77 @@ const Qbittorrent = {
 
 // ==================== ПОИСК МЕТАДАННЫХ ====================
 async function searchTMDB(query, lang = 'ru-RU') {
-    const url = `https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&api_key=${TMDB_API_KEY}&language=${lang}&include_adult=false`;
-    return new Promise((resolve, reject) => {
-        $.ajax({ url, method: 'GET', timeout: 10000, success: resolve, error: reject });
-    });
-}
-
-async function searchAndAddMetadata(torrentData) {
-    const cleanName = cleanTorrentName(torrentData.name);
-    try {
-        let response = await searchTMDB(cleanName);
-        let results = response.results || [];
-
-        if (results.length === 0) {
-            response = await searchTMDB(cleanName, 'en-US');
-            results = response.results || [];
-        }
-        if (results.length === 0) {
-            const noYear = cleanName.replace(/(19|20)\d{2}/g, '').trim();
-            if (noYear !== cleanName) {
-                response = await searchTMDB(noYear);
-                results = response.results || [];
-            }
-        }
-        if (results.length === 0) {
-            Lampa.Bell.push({ text: 'Не найдено результатов для: ' + cleanName });
-            return null;
-        }
-
-        let media;
-        if (results.length === 1) {
-            media = results[0];
-        } else {
-            media = await showMediaSelection(results, torrentData);
-        }
-
-        if (media) {
-            const label = media.media_type + '/' + media.id;
-            await addLabelToTorrent(torrentData.id, label);
-            Lampa.Bell.push({ text: 'Добавлено: ' + (media.title || media.name) });
-            return media;
-        }
-    } catch (e) {
-        console.error('TDM metadata error:', e);
-    }
-    return null;
-}
-
-async function addLabelToTorrent(hash, label) {
-    const cfg = getQbitConfig();
+    const proxy = Lampa.Storage.field('lmetorrentproxyTMDB') === true ? PROXY_URL : '';
+    const url = `${proxy}https://api.themoviedb.org/3/search/multi?query=${encodeURIComponent(query)}&api_key=${TMDB_API_KEY}&language=${lang}&include_adult=false`;
     return new Promise((resolve, reject) => {
         $.ajax({
-            url: `${cfg.proxy}${cfg.url}/api/v2/torrents/addTags`,
-            method: 'POST',
-            headers: getQbitHeaders("application/x-www-form-urlencoded"),
-            data: { hashes: hash, tags: label },
+            url, method: 'GET', timeout: 10000,
+            headers: { 'x-requested-with': 'lme-plugins' },
             success: resolve, error: reject
         });
     });
 }
 
+function filterMedia(results) {
+    return (results || []).filter(r => r.media_type === 'movie' || r.media_type === 'tv');
+}
+
+async function searchAndAddMetadata(torrentData, interactive = true) {
+    const cleanName = cleanTorrentName(torrentData.name);
+    if (!cleanName) return null;
+    try {
+        let results = filterMedia((await searchTMDB(cleanName)).results);
+
+        if (!results.length) results = filterMedia((await searchTMDB(cleanName, 'en-US')).results);
+
+        if (!results.length) {
+            const noYear = cleanName.replace(REGEX.YEAR, '').trim();
+            if (noYear && noYear !== cleanName) results = filterMedia((await searchTMDB(noYear)).results);
+        }
+
+        if (!results.length) {
+            if (interactive) Lampa.Bell.push({ text: 'Не найдено результатов для: ' + cleanName });
+            return null;
+        }
+
+        // В пакетном режиме (parse-all) не показываем диалоги — берём первый результат,
+        // иначе 3 параллельных запроса откроют 3 накладывающихся диалога выбора
+        const media = (results.length === 1 || !interactive)
+            ? results[0]
+            : await showMediaSelection(results, torrentData);
+
+        if (!media) return null;
+
+        await addLabelToTorrent(torrentData.id, `${media.media_type}/${media.id}`, torrentData.labels);
+        if (interactive) Lampa.Bell.push({ text: 'Добавлено: ' + (media.title || media.name) });
+        return media;
+    } catch (e) {
+        console.error('TDM metadata error:', torrentData.name, e);
+        return null;
+    }
+}
+
+async function addLabelToTorrent(hash, label, oldLabels) {
+    // При повторном парсинге убираем старую метку, иначе первая (старая) метка
+    // продолжала бы определять постер
+    const old = parseLabels(oldLabels);
+    if (old && `${old.method}/${old.tID}` !== label) {
+        try {
+            await qbitRequest('torrents/removeTags', {
+                method: 'POST', form: true,
+                data: { hashes: hash, tags: `${old.method}/${old.tID}` }
+            });
+        } catch (e) { /* не критично */ }
+    }
+    return qbitRequest('torrents/addTags', {
+        method: 'POST', form: true,
+        data: { hashes: hash, tags: label }
+    });
+}
+
 function showMediaSelection(results, torrentData) {
     return new Promise(resolve => {
+        const imgProxy = Lampa.Storage.field('lmetorrentproxyTMDB') === true ? PROXY_URL : '';
         const items = results.slice(0, 5).map(m => {
             const title = m.title || m.name;
             const year = (m.release_date || m.first_air_date || '').substring(0, 4) || 'N/A';
@@ -531,7 +348,7 @@ function showMediaSelection(results, torrentData) {
             return {
                 title: `${title} (${year}) - ${type}`,
                 description: (m.overview || '').substring(0, 100),
-                image: m.poster_path ? `https://image.tmdb.org/t/p/w200${m.poster_path}` : DEFAULT_POSTER,
+                image: m.poster_path ? `${imgProxy}https://image.tmdb.org/t/p/w200${m.poster_path}` : DEFAULT_POSTER,
                 media: m
             };
         });
@@ -551,7 +368,7 @@ async function processTorrentsBatch(torrents) {
     for (let i = 0; i < torrents.length; i += METADATA_CONCURRENCY) {
         const batch = torrents.slice(i, i + METADATA_CONCURRENCY);
         await Promise.all(batch.map(t =>
-            searchAndAddMetadata(t)
+            searchAndAddMetadata(t, false)
                 .then(m => { if (m) success++; })
                 .catch(() => {})
         ));
@@ -578,6 +395,8 @@ function Item(data) {
     // Кэшируем ссылки на DOM-элементы
     const stateEl = itemN.find('.lmetorrent_card__state');
     const progressEl = itemN.find('.lmetorrent_card__completed');
+    const imgEl = itemN.find('.card__img');
+    let currentImage = data.image;
 
     this.render = () => itemN;
     this.update = (newData) => {
@@ -585,6 +404,11 @@ function Item(data) {
         const progress = Number((newData.completed * 100).toFixed(2));
         itemN.attr("data-completed", progress);
         progressEl.text(progress + "%");
+        // Постер появился после парсинга — обновляем без перезагрузки панели
+        if (newData.image && newData.image !== currentImage) {
+            currentImage = newData.image;
+            imgEl.attr('src', newData.image);
+        }
     };
     this.destroy = () => itemN.remove();
 }
@@ -682,6 +506,7 @@ function Component() {
             isUpdating = true;
             try {
                 const result = await Qbittorrent.GetData();
+                if (!items) return; // компонент уже уничтожен
                 result.forEach(nt => {
                     const item = items.find(i => i.id === nt.id);
                     if (item) item.update(nt);
@@ -719,11 +544,11 @@ function Component() {
     this.render = () => html;
 
     this.destroy = () => {
+        if (updateInterval) clearInterval(updateInterval);
         network.clear();
         Lampa.Arrays.destroy(items);
         scroll.destroy();
         html.remove();
-        if (updateInterval) clearInterval(updateInterval);
         items = null;
     };
 }
@@ -783,16 +608,19 @@ class TorrentStateManager {
     constructor() {
         this.torrents = [];
         this.interval = null;
+        this.isUpdating = false;
         this.listener = Lampa.Listener;
     }
     start() {
-        this.interval = setInterval(() => this.update(), 5000);
+        this.interval = setInterval(() => this.update(), UPDATE_INTERVAL_MS);
         this.update();
     }
     stop() {
         if (this.interval) { clearInterval(this.interval); this.interval = null; }
     }
     async update() {
+        if (this.isUpdating) return;
+        this.isUpdating = true;
         try {
             const newTorrents = await Qbittorrent.GetData();
             if (!newTorrents) return;
@@ -804,10 +632,12 @@ class TorrentStateManager {
                 this.listener.send('torrents:status_changed', { active: after });
             }
         } catch (e) { /* ignore */ }
+        finally { this.isUpdating = false; }
     }
     hasActiveDownloads() {
         return this.torrents.some(t =>
-            t.state === 'Downloading' || t.state === 'checking' || t.state === 'Downloading'
+            t.state === 'Downloading' || t.state === 'ForcedDL' ||
+            t.state === 'MetaDL' || t.state === 'CheckingDL'
         );
     }
     on(event, cb) { this.listener.follow(event, cb); }
@@ -817,7 +647,7 @@ const torrentStateManager = new TorrentStateManager();
 // ==================== HEADER ICON ====================
 class HeaderIconController {
     constructor(element) {
-        this.element = element;
+        this.element = element; // jQuery-объект
         this.element.on('hover:enter', () => this.showSidebar());
         torrentStateManager.on('torrents:status_changed', e => this.updateColor(e));
     }
@@ -844,7 +674,8 @@ class HeaderIconController {
         });
     }
     updateColor(event) {
-        this.element.style.color = event.active ? 'yellow' : 'limegreen';
+        // ИСПРАВЛЕНО: элемент — jQuery, у него нет .style, используем .css()
+        this.element.css('color', event.active ? 'yellow' : 'limegreen');
     }
 }
 
@@ -940,7 +771,7 @@ function torrentInfo() {
                     <span>${stateText}</span>
                 </div>`);
 
-                $button.on("hover:enter", async () => {
+                $button.on("hover:enter", () => {
                     const enabled = Lampa.Controller.enabled().name;
                     const menu = [
                         { title: Lampa.Lang.translate('resume'), action: 'resume' },
@@ -955,13 +786,16 @@ function torrentInfo() {
                             if (cur && cur.name !== enabled) Lampa.Controller.toggle(enabled);
                             else Lampa.Controller.toggle('menu');
                         },
-                        onSelect: a => Qbittorrent.SendCommand(a, torrent)
+                        onSelect: a => Qbittorrent.SendCommand(a, torrent).catch(err => {
+                            console.error('TDM action error:', err);
+                            Lampa.Bell.push({ text: Lampa.Lang.translate('actionReturnedError') });
+                        })
                     });
                 });
 
                 e.object.activity.render().find('.full-start-new__buttons').append($button);
-            } catch (e) {
-                console.error('TDM torrentInfo error:', e);
+            } catch (err) {
+                console.error('TDM torrentInfo error:', err);
             }
         }, 100);
     });
@@ -986,7 +820,10 @@ function initSend() {
                 </svg>
                 qBittorrent
             </div>`,
-            onSelect: () => Qbittorrent.SendTask(selectedTorrent, labels, dtype)
+            onSelect: () => Qbittorrent.SendTask(selectedTorrent, labels, dtype).catch(err => {
+                console.error('TDM send error:', err);
+                Lampa.Bell.push({ text: Lampa.Lang.translate('actionReturnedError') });
+            })
         });
     });
 }
